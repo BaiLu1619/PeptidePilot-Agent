@@ -1,0 +1,9 @@
+{
+  "amp_generate": 14437,
+  "amp_cls_train": 3600,
+  "amp_cls_test": 3600,
+  "toxicity_train": 2318,
+  "toxicity_test": 773,
+  "hemolysis_train": 914,
+  "hemolysis_test": 229
+}

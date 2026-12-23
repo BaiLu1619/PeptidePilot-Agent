@@ -1,0 +1,35 @@
+services:
+  peptidepilot:
+    build: .
+    image: peptidepilot-agent:1.0.0
+    ports:
+      - "8000:8000"
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-rules}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      AMP_DIFFUSION_URL: http://amp-diffusion:8010
+      ESM2_URL: http://esm2:8011
+    depends_on:
+      - amp-diffusion
+      - esm2
+    restart: unless-stopped
+
+  amp-diffusion:
+    build:
+      context: .
+      dockerfile: services/amp_diffusion/Dockerfile
+    image: peptidepilot-amp-diffusion:1.0.0
+    ports:
+      - "8010:8010"
+    restart: unless-stopped
+
+  esm2:
+    build:
+      context: .
+      dockerfile: services/esm2/Dockerfile
+    image: peptidepilot-esm2:1.0.0
+    ports:
+      - "8011:8011"
+    restart: unless-stopped

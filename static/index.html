@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PeptidePilot Agent</title>
+  <style>
+    :root {
+      --ink: #122033; --muted: #5b6b7c; --line: #d9e2ec; --paper: #f4f7fb;
+      --card: #fff; --accent: #0f6e8c; --accent-soft: #e6f4f8; --ok: #0f766e; --warn: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", "PingFang SC", sans-serif; background: var(--paper); color: var(--ink); }
+    header, main { max-width: 1180px; margin: 0 auto; padding: 22px 20px; }
+    header { padding-bottom: 0; }
+    h1 { margin: 0; font-size: 30px; letter-spacing: -0.03em; }
+    .eyebrow { margin: 0 0 6px; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    .sub { color: var(--muted); line-height: 1.6; max-width: 860px; }
+    .layout { display: grid; grid-template-columns: 380px 1fr; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    h2 { margin: 0 0 12px; font-size: 16px; }
+    label { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 13px; font-weight: 600; color: #334155; }
+    textarea, select, button { font: inherit; border-radius: 10px; border: 1px solid var(--line); padding: 9px 11px; }
+    textarea { min-height: 120px; resize: vertical; }
+    button { background: var(--accent); color: white; border-color: var(--accent); font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .hint, .status { color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .status.error { color: #b91c1c; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip { background: var(--accent-soft); color: #155e75; border-radius: 999px; padding: 5px 9px; font-size: 12px; font-weight: 700; }
+    .trace { display: grid; gap: 8px; max-height: 420px; overflow: auto; }
+    .event { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: #fbfdff; overflow-wrap: anywhere; word-break: break-word; }
+    .event b { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .thought { color: #1d4ed8; } .action { color: #0f766e; } .observation { color: #7c3aed; } .final { color: #b45309; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 600; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .yes { color: var(--ok); font-weight: 700; } .no { color: var(--warn); font-weight: 700; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="eyebrow">ReAct Agent · AMP Design</p>
+    <h1>PeptidePilot Agent</h1>
+    <p class="sub">把自然语言设计需求交给 ReAct Agent。Agent 会循环执行思考、工具调用和观察，串联约束编译、AMP-Diffusion / ESM-2 / BB-AMP 生成、序列验证、性质评价和 Pareto 筛选。</p>
+  </header>
+  <main class="layout">
+    <section class="card">
+      <h2>设计任务</h2>
+      <p class="hint">没有 OpenAI Key 时使用离线 ReAct 规划器，仍会完整走工具循环。性质分数来自本仓库训练的预测模型。</p>
+      <label>需求
+        <textarea id="prompt">生成12条长度为12-20 aa、针对大肠杆菌的低溶血、低毒性抗菌肽，要求较高 AMP 倾向。</textarea>
+      </label>
+      <label>规划器
+        <select id="provider">
+          <option value="auto">自动</option>
+          <option value="rules">离线 ReAct</option>
+          <option value="openai">OpenAI 工具调用</option>
+        </select>
+      </label>
+      <label>生成后端
+        <select id="backend">
+          <option value="auto">自动</option>
+          <option value="amp-diffusion">AMP-Diffusion</option>
+          <option value="esm2">ESM-2</option>
+          <option value="bb-amp">BB-AMP-Generator</option>
+        </select>
+      </label>
+      <button id="run">运行 Agent</button>
+      <p class="status" id="status">系统已就绪。</p>
+    </section>
+    <section>
+      <div class="card" style="margin-bottom:16px;">
+        <h2>结构化约束</h2>
+        <div id="constraints" class="chips"></div>
+        <p class="hint" id="summary">运行后显示 Agent 总结。</p>
+      </div>
+      <div class="card" style="margin-bottom:16px;">
+        <h2>ReAct 轨迹</h2>
+        <div id="trace" class="trace"></div>
+      </div>
+      <div class="card">
+        <h2>Pareto 候选</h2>
+        <div style="overflow:auto">
+          <table>
+            <thead>
+              <tr><th>Rank</th><th>Sequence</th><th>Len</th><th>AMP</th><th>Hemolysis</th><th>Toxicity</th><th>Goals</th><th>Pareto</th><th>Backend</th></tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const fmt = (x) => Number(x).toFixed(3);
+    const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+    function render(data) {
+      const c = data.constraints;
+      $("#constraints").innerHTML = [
+        `length=${c.min_length}-${c.max_length}`,
+        `count=${c.count}`,
+        `pathogen=${c.target_pathogen}`,
+        `backend=${c.generator_backend}`,
+        `amp>=${c.min_amp_score}`,
+        `hemo<=${c.max_hemolysis_risk}`,
+        `tox<=${c.max_toxicity_risk}`,
+      ].map((item) => `<span class="chip">${esc(item)}</span>`).join("");
+      $("#summary").textContent = `${data.summary}  run_id=${data.run_id}`;
+      $("#trace").innerHTML = data.trace.map((event) =>
+        `<div class="event"><b class="${esc(event.kind)}">${esc(event.kind)}</b> ${event.tool ? "· " + esc(event.tool) : ""}<div>${esc(event.content)}</div></div>`
+      ).join("");
+      $("#rows").innerHTML = data.candidates.map((item) =>
+        `<tr>
+          <td>${esc(item.rank)}</td>
+          <td><code>${esc(item.sequence)}</code></td>
+          <td>${esc(item.descriptors.length)}</td>
+          <td>${fmt(item.scores.amp_score)}</td>
+          <td>${fmt(item.scores.hemolysis_risk)}</td>
+          <td>${fmt(item.scores.toxicity_risk)}</td>
+          <td class="${item.constraint_satisfied ? "yes" : "no"}">${item.constraint_satisfied ? "PASS" : "REVIEW"}</td>
+          <td>${item.pareto_front ? "★" : ""}</td>
+          <td>${esc(item.source_backend)}</td>
+        </tr>`
+      ).join("");
+    }
+
+    $("#run").addEventListener("click", async () => {
+      const button = $("#run");
+      const status = $("#status");
+      button.disabled = true;
+      status.classList.remove("error");
+      status.textContent = "Agent 正在执行 ReAct 循环…";
+      try {
+        const response = await fetch("/api/design", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            prompt: $("#prompt").value,
+            provider: $("#provider").value,
+            generator_backend: $("#backend").value,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "请求失败");
+        render(data);
+        status.textContent = "完成。";
+      } catch (error) {
+        status.classList.add("error");
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

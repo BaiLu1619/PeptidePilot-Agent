@@ -1,0 +1,25 @@
+{
+  "diffusion": {
+    "n_train": 14437,
+    "final_loss": 2.5255
+  },
+  "amp_cls": {
+    "n_train": 3600,
+    "n_test": 3600,
+    "accuracy": 0.9511,
+    "auroc": 0.9889
+  },
+  "hemolysis": {
+    "n_train": 914,
+    "n_test": 229,
+    "accuracy": 0.7511,
+    "auroc": 0.72
+  },
+  "toxicity": {
+    "n_train": 2318,
+    "n_test": 773,
+    "accuracy": 0.903,
+    "auroc": 0.9667
+  },
+  "device": "cuda"
+}
